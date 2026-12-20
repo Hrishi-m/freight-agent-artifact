@@ -1,0 +1,13 @@
+{
+  "name": "freight-agent",
+  "version": "1.0.0",
+  "description": "Freight and landed cost research agent powered by the Google Gemini API with Google Search grounding.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

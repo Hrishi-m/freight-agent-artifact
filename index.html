@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Freight and landed cost agent</title>
+<meta name="claude:search" content="A premium freight and landed-cost agent for importers and exporters. Enter the item, quantity, total weight in kg or tonnes, invoice value and an origin and destination port or airport; the agent researches shipping lines and airlines, freight rates, HS code, duties and taxes at both ends, nearby freight forwarders with address and phone, and suggests packaging. Shows container and air options, a landed cost table with plain-language explanations, INR equivalents and a glossary of trade terms. Similar to a freight forwarder quote tool or import duty calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f3,#08120f);--card:light-dark(#ffffff,#0f1c18);--ink:light-dark(#0f1f1b,#e9f1ee);--mute:light-dark(#5b6b66,#98aba4);--line:light-dark(#e1e7e4,#1f302b);--field:light-dark(#f7f9f8,#13221e);--deep:#0b3b33;--glass:#cfe7df;--box:#e4572e;--acc:light-dark(#0b3b33,#9fd6c4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;font-stretch:100%;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-stretch:100%;line-height:1.08;margin:0;font-weight:700;letter-spacing:-.01em}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}.stack td.n{text-align:start}.stack tr.tot td{padding-inline-start:0}.stack tr.tot td::before{content:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hero{background:var(--deep);color:#fff;padding:34px 0 30px;position:relative;z-index:5}
+.hero .wrap{position:relative;z-index:1}
+.hero h1{font-size:clamp(32px,4.8vw,52px);color:#fff;max-width:14ch}
+.hero p{margin:12px 0 24px;color:var(--glass);max-width:56ch;font-size:17px}
+.ship{position:absolute;right:max(20px,calc(50% - 620px));top:22px;width:min(42vw,470px);opacity:.95}
+@media(max-width:980px){.ship{display:none}}
+.route{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 170px;gap:12px;align-items:end;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:16px;backdrop-filter:blur(4px)}
+.route label{color:var(--glass)}
+.route input,.route select{background:#0f4a40;border:1px solid #2f6e62;color:#fff}
+.route input::placeholder{color:#9cc5b9}
+.ac{position:relative}
+.acl{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:50;margin:0;padding:6px;list-style:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.25);max-height:min(380px,60vh);overflow-y:auto}
+.acl li{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 10px;border-radius:8px;cursor:pointer;min-height:44px}
+.acl li[aria-selected=true],.acl li:hover{background:var(--field)}
+.acl .k{font-size:11px;font-weight:700;padding:3px 0;border-radius:6px;text-align:center;color:#fff;background:var(--deep)}
+.acl .k.air{background:var(--box)}
+.acl .n{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.acl .n small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.acl .c{font-weight:700;font-size:14px;white-space:nowrap}
+.acl .none{display:block;color:var(--mute);cursor:default;font-size:14px}
+.arrow{font-size:22px;height:46px;display:grid;place-items:center;color:var(--box)}
+@media(max-width:760px){.route{grid-template-columns:minmax(0,1fr)}.arrow{display:none}}
+label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:5px}
+input,select,textarea{width:100%;height:46px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--field)}
+textarea{height:auto;min-height:92px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--box);outline-offset:1px}
+</style>
+<header class="hero">
+ <svg class="ship" viewBox="0 0 470 190" aria-hidden="true">
+  <g stroke="#0b3b33" stroke-width="2">
+   <rect x="70" y="78" width="62" height="28" fill="#e4572e"/><rect x="132" y="78" width="62" height="28" fill="#cfe7df"/><rect x="194" y="78" width="62" height="28" fill="#f4f4ef"/><rect x="256" y="78" width="62" height="28" fill="#e4572e"/><rect x="318" y="78" width="62" height="28" fill="#7fb8a6"/>
+   <rect x="101" y="50" width="62" height="28" fill="#7fb8a6"/><rect x="163" y="50" width="62" height="28" fill="#e4572e"/><rect x="225" y="50" width="62" height="28" fill="#cfe7df"/><rect x="287" y="50" width="62" height="28" fill="#f4f4ef"/>
+   <rect x="194" y="22" width="62" height="28" fill="#f4f4ef"/><rect x="256" y="22" width="62" height="28" fill="#e4572e"/>
+   <rect x="392" y="34" width="34" height="72" fill="#f4f4ef"/><rect x="398" y="42" width="22" height="8" fill="#0b3b33"/>
+  </g>
+  <path d="M30 106h418l-30 46H70z" fill="#0f1f1b" stroke="#cfe7df" stroke-width="2"/>
+  <path d="M30 124h405" stroke="#e4572e" stroke-width="5"/>
+  <path d="M0 160q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0" fill="none" stroke="#2f6e62" stroke-width="3"/>
+  <path d="M0 176q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0" fill="none" stroke="#1d5248" stroke-width="3"/>
+ </svg>
+ <div class="wrap">
+  <h1>Freight &amp; landed cost agent</h1>
+  <p>Tell it what you're shipping and where. The agent finds carriers, freight rates, duties, taxes and nearby forwarders, then works out the landed cost and how to pack it.</p>
+  <div class="route">
+   <div><label for="orig">Origin port or airport</label><div class="ac"><input id="orig" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="orig-list" autocomplete="off" placeholder="Type a port, airport, city or code"><ul class="acl" id="orig-list" role="listbox" hidden></ul></div></div>
+   <div class="arrow" aria-hidden="true">→</div>
+   <div><label for="dest">Destination port or airport</label><div class="ac"><input id="dest" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dest-list" autocomplete="off" placeholder="Type a port, airport, city or code"><ul class="acl" id="dest-list" role="listbox" hidden></ul></div></div>
+   <div><label for="mode">Mode</label><select id="mode"><option value="both">Sea + air</option><option value="sea">Sea</option><option value="air">Air</option></select></div>
+  </div>
+ </div>
+</header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:28px;padding-top:28px;padding-bottom:56px;align-items:start}
+@media(max-width:940px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-stretch:100%;font-weight:700;font-size:18px;padding:0 0 10px;width:100%;border-bottom:1px solid var(--line);margin-bottom:14px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 12px}
+.full{grid-column:1/-1}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px}
+.note{font-size:13px;color:var(--mute);margin:0 0 16px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink);font-weight:500;min-height:40px;margin:0}
+.chk input{width:20px;height:20px;accent-color:var(--deep)}
+.btn{height:48px;padding:0 20px;border-radius:9px;border:0;background:var(--box);color:#fff;font-weight:700;cursor:pointer;font-stretch:100%}
+.btn:disabled{opacity:.55;cursor:progress}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:600}
+.actions{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:6px}
+.actions #go{grid-column:1/-1}
+</style>
+<main class="wrap grid">
+<form id="f" class="card" autocomplete="off">
+ <p class="note">Filled with a sample shipment so you can see it working; replace with yours.</p>
+ <fieldset><legend>Goods</legend>
+  <div class="row">
+   <div class="full"><label for="p-name">Item</label><input id="p-name"></div>
+   <div class="full"><label for="p-desc">Product details (material, use, grade)</label><textarea id="p-desc"></textarea></div>
+   <div class="full"><label for="p-qty">Quantity</label><div class="pair"><input id="p-qty" type="number" min="0" step="any" inputmode="decimal"><select id="q-unit" aria-label="Quantity unit"><option>pcs</option><option>sets</option><option>pairs</option><option>kg</option><option>litres</option><option>metres</option></select></div></div>
+   <div class="full"><label for="w-val">Total gross weight</label><div class="pair"><input id="w-val" type="number" min="0" step="any" inputmode="decimal"><select id="w-unit" aria-label="Weight unit"><option value="kg">kg</option><option value="t">ton</option></select></div></div>
+   <div><label for="p-hs">HS code (optional)</label><input id="p-hs" placeholder="agent suggests"></div>
+   <div><label for="cbm">Volume CBM (optional)</label><input id="cbm" type="number" min="0" step="any" inputmode="decimal" placeholder="auto"></div>
+  </div>
+ </fieldset>
+ <fieldset><legend>Commercial</legend>
+  <div class="row">
+   <div><label for="inv">Total invoice value</label><input id="inv" type="number" min="0" step="any" inputmode="decimal"></div>
+   <div><label for="cur">Currency</label><select id="cur"><option>USD</option><option>INR</option><option>EUR</option><option>GBP</option><option>AED</option><option>CNY</option><option>SGD</option></select></div>
+   <div class="full"><label for="incoterm">Incoterm (who pays what)</label><select id="incoterm"><option value="EXW">EXW – buyer collects at seller's door</option><option value="FCA">FCA – seller hands to buyer's carrier</option><option value="FOB" selected>FOB – seller loads on ship</option><option value="CFR">CFR – seller pays sea freight</option><option value="CIF">CIF – seller pays freight + insurance</option><option value="CPT">CPT – seller pays carriage</option><option value="CIP">CIP – seller pays carriage + insurance</option><option value="DAP">DAP – delivered, buyer pays import duty</option><option value="DDP">DDP – delivered, duty paid by seller</option></select></div>
+   <label class="chk full"><input type="checkbox" id="haz"> Dangerous goods (DG / hazmat)</label>
+   <label class="chk full"><input type="checkbox" id="reefer"> Needs temperature control (reefer)</label>
+  </div>
+ </fieldset>
+ <div class="actions">
+  <button type="button" class="btn" id="go">Run agent</button>
+  <button type="button" class="btn ghost" id="stop" hidden>Stop</button>
+  <button type="button" class="btn ghost" id="copy" hidden>Copy summary</button>
+  <button type="button" class="btn ghost" id="reset">Reset</button>
+ </div>
+</form>
+
+<section id="out" aria-live="polite">
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:22px}
+.tile{background:var(--card);padding:16px 18px}
+.tile b{display:block;font-size:clamp(20px,2.2vw,26px);font-stretch:100%;font-weight:700;line-height:1.1}
+.tile span{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.tile.hi{background:var(--deep);color:#fff}.tile.hi span{color:var(--glass)}
+.sec{margin-bottom:22px}
+.sec>h2{font-size:22px;margin-bottom:4px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.status{display:flex;gap:10px;align-items:center;font-weight:600;padding:14px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:22px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--box);animation:p 1s infinite alternate}
+@keyframes p{to{opacity:.25}}
+.warn{background:light-dark(#fdeee8,#2b1610);border:1px solid var(--box);border-radius:12px;padding:12px 16px;margin-bottom:22px}
+.warn ul{margin:6px 0 0;padding-left:18px}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:36px;color:var(--mute);text-align:center;background:var(--card)}
+.empty b{display:block;color:var(--ink);font-size:22px;font-stretch:100%;margin-bottom:6px}
+.ex{display:block;font-size:13px;color:var(--mute);font-weight:400;font-stretch:100%;line-height:1.4;margin-top:2px}
+</style>
+ <div class="tiles" id="tiles"></div>
+ <div id="auth-box" class="card" hidden style="margin-bottom:22px;display:none;gap:10px;align-items:end;flex-wrap:wrap">
+  <div style="flex:1 1 220px"><label for="access-pw">Access password</label><input id="access-pw" type="password" autocomplete="current-password" placeholder="Enter password to run the agent"></div>
+  <button type="button" class="btn" id="save-pw">Unlock</button>
+ </div>
+ <div id="status"></div>
+ <div id="res" hidden>
+
+<style>
+.eq{display:grid;gap:8px}
+.eqr{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 120px;gap:16px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:12px;cursor:pointer;text-align:left;background:var(--card);width:100%}
+.eqr.on{border:2px solid var(--acc);padding:13px 15px}
+.eqr:disabled{opacity:.55;cursor:default}
+.eqr h3{font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bars{display:grid;gap:6px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.bar.w i{background:var(--box)}
+.meta{font-size:13px;color:var(--mute)}
+.cost{font-size:19px;font-weight:700;font-stretch:100%;text-align:right}
+.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;background:var(--box);color:#fff;font-stretch:100%;letter-spacing:.02em}
+@media(max-width:620px){.eqr{grid-template-columns:minmax(0,1fr) auto}.eqr .bars{grid-column:1/-1;grid-row:2}}
+</style>
+  <div id="price-alert"></div>
+  <div class="sec card"><h2>Freight options</h2><p class="sub" id="eq-sub"></p><div class="eq" id="eq"></div></div>
+
+<style>
+.agent{background:var(--deep);color:#fff;border:0}
+.agent h2{color:#fff}.agent .sub{color:var(--glass)}.agent a{color:var(--glass)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:14px 16px}
+.box h3{font-size:15px;color:var(--glass);margin-bottom:8px}
+.box ul{margin:0;padding-left:18px}.box li{margin-bottom:5px}.box p{margin:0 0 6px;font-size:15px}
+.agent .ex{color:#a9cbc0}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;margin-bottom:8px;align-items:baseline}
+.kv b{text-align:right;font-weight:600}
+.kv span{font-size:15px}
+</style>
+  <div class="sec card agent"><h2>Carriers, duties &amp; taxes</h2><p class="sub" id="ag-sub"></p>
+   <div class="cols">
+    <div class="box"><h3>Classification</h3><div id="ag-hs"></div></div>
+    <div class="box" id="c-sea"><h3>Shipping lines</h3><div id="ag-sea"></div></div>
+    <div class="box" id="c-air"><h3>Airlines</h3><div id="ag-air"></div></div>
+    <div class="box"><h3>At origin (export side)</h3><div id="ag-orig"></div></div>
+    <div class="box"><h3>At destination (import side)</h3><div id="ag-dest"></div></div>
+   </div>
+  </div>
+
+<style>
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600;text-transform:none;border-bottom:2px solid var(--line)}
+td:first-child{font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.b{font-size:14px;color:var(--mute)}
+tr.tot td{border-top:2px solid var(--ink);border-bottom:0;font-weight:800;font-stretch:100%;font-size:18px;padding-top:14px}
+.who{font-size:12px;font-weight:600;padding:3px 9px;border-radius:12px;background:var(--field);border:1px solid var(--line);white-space:nowrap}
+.who.s{background:light-dark(#e3f1ec,#163029);border-color:transparent}
+</style>
+  <div class="sec card"><h2>Landed cost</h2><p class="sub" id="lc-sub"></p>
+   <table class="stack"><thead><tr><th>Cost line</th><th>How it's worked out</th><th>Paid by</th><th class="n" id="th-amt">Amount</th><th class="n" id="th-inr" hidden>In INR</th></tr></thead><tbody id="lc"></tbody></table>
+   <p class="sub" id="fx-note" style="margin:10px 0 0"></p>
+  </div>
+  <div class="tiles" id="lc-split"></div>
+
+<style>
+.pack{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px}
+@media(max-width:1180px){.pack{grid-template-columns:minmax(0,1fr)}}
+.kv b{overflow-wrap:anywhere}
+.pack ul{margin:8px 0 0;padding-left:18px}
+.pack .kv{grid-template-columns:minmax(110px,150px) minmax(0,1fr);gap:8px 14px}.pack .kv b{text-align:left}
+.fw{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.fwc{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:4px;align-content:start}
+.fwc h3{font-size:16px}
+.fwc .where{font-size:12px;font-weight:700;color:var(--box)}
+.fwc p{margin:0;font-size:14px}
+.fwc a{color:var(--acc)}
+.rate b{color:var(--box)}
+.src a{color:var(--acc)}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 28px;margin:0}
+.gl div{display:grid;grid-template-columns:118px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.gl dt{font-weight:700;font-stretch:100%;overflow-wrap:anywhere}
+.gl dd{margin:0;font-size:14px;color:var(--mute)}
+.disc{font-size:13px;color:var(--mute);margin:18px 0 0}
+</style>
+<style>
+.mk{display:grid;gap:8px}
+.mkr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) 175px;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.mkr:last-child{border-bottom:0}
+.mkr h3{font-size:16px}
+.rng{position:relative;height:30px}
+.rng .t{position:absolute;top:13px;left:0;right:0;height:4px;border-radius:2px;background:var(--line)}
+.rng .s{position:absolute;top:9px;height:12px;border-radius:6px;background:var(--acc);opacity:.85}
+.rng .y{position:absolute;top:2px;width:4px;height:26px;background:var(--ink);border-radius:2px}
+.mkr.good .y{background:#1f8a4c}.mkr.bad .y{background:#d92d20}
+.mkv{text-align:right;font-weight:700;font-stretch:100%;white-space:nowrap}.mkv small{white-space:normal}
+.mkv small{display:block;font-weight:500;font-size:12px;color:var(--mute);font-stretch:100%}
+.verdict{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-top:3px}
+.v-good{background:#1f8a4c;color:#fff}.v-bad{background:#d92d20;color:#fff}
+.mkr{padding:12px!important}.mkr.good,.mkr.bad{border-radius:10px;border-bottom-color:transparent}
+.mkr.good{background:light-dark(#e6f4ec,#10281b);box-shadow:inset 4px 0 0 #1f8a4c}
+.mkr.bad{background:light-dark(#fdecea,#2e1412);box-shadow:inset 4px 0 0 #d92d20}
+.mkr.bad .mkv small,.mkr.bad h3{color:light-dark(#b42318,#ff8a80)}
+.palert{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:baseline;border-radius:14px;padding:14px 18px;margin-bottom:22px;color:#fff}
+.palert b{font-size:17px;white-space:nowrap}
+.palert.good{background:#1f8a4c}.palert.bad{background:#d92d20}
+@media(max-width:560px){.palert{grid-template-columns:minmax(0,1fr)}}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:6px;vertical-align:1px}
+@media(max-width:640px){.mkr{grid-template-columns:minmax(0,1fr) auto}.mkr .rng{grid-column:1/-1;grid-row:2}}
+.sch{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.schc{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:5px;align-content:start}
+.schc h3{font-size:16px}
+.schc .where{font-size:12px;font-weight:700;color:var(--box)}
+.schc p{margin:0;font-size:14px}
+.save{font-weight:700;color:var(--acc)}
+.badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap}
+.badge.c{background:light-dark(#e3f1ec,#163029);border-color:transparent}
+.badge.l{background:light-dark(#fdeee8,#2b1610);border-color:transparent}
+</style>
+  <div class="sec card"><h2>Market price check</h2><p class="sub" id="mk-sub">Typical prices for this product, so you can see whether your price and landed cost are competitive.</p><div class="mk" id="mk"></div>
+   <div class="legend"><span><i style="background:var(--acc)"></i>Typical market range</span><span><i style="background:#1f8a4c"></i>Your figure: good</span><span><i style="background:#d92d20"></i>Your figure: too low / too costly</span></div><p class="sub" id="mk-notes" style="margin:10px 0 0"></p></div>
+  <div class="sec card"><h2>Schemes &amp; discounts</h2><p class="sub">Government incentives and trade-agreement benefits that can cut your cost at either end. Check eligibility with your forwarder or CA before you count on them.</p><div class="sch" id="sch"></div></div>
+  <div class="sec card"><h2>Suggested packaging</h2><p class="sub">How to pack these goods for export so they travel safely and clear inspection.</p><div class="pack"><div class="kv" id="pk-kv"></div><div id="pk-notes"></div></div></div>
+  <div class="sec card"><h2>Freight forwarders &amp; logistics companies</h2><p class="sub">Well-reviewed companies near your origin and destination. They book space with the carrier, handle customs paperwork and arrange pickup and delivery. Ratings and contact details come from public listings; call to confirm before sharing documents.</p><div class="fw" id="fw"></div></div>
+  <div id="ag-warn"></div>
+  <div class="sec card" id="docs-c"><h2>Documents &amp; certifications</h2><p class="sub">Paperwork, certificates and licences for this product and route.</p><table class="stack"><thead><tr><th>Document</th><th>Needed at</th><th>Type</th><th>What it's for</th></tr></thead><tbody id="docs"></tbody></table></div>
+  <div class="sec card" id="src-c" hidden><h2>Sources searched</h2><p class="sub">Web pages referenced by Google Search grounding during this run.</p><ul id="src-list" style="margin:0;padding-left:18px;font-size:14px"></ul></div>
+ </div>
+ <div class="empty" id="empty"><b>Ready when you are</b>Fill in the goods and route, then press Run agent. Research takes a minute or two.</div>
+
+ <div class="sec card" style="margin-top:22px"><h2>Short forms explained</h2><p class="sub">Trade terms used on this page, in plain words.</p>
+  <dl class="gl" id="gl"></dl>
+  <p class="disc">Planning estimates only. Freight moves weekly and duty depends on the exact HS code, origin rules and any trade-agreement or anti-dumping measures, so confirm with your forwarder and customs broker before you quote or ship.</p>
+ </div>
+</section>
+</main>
+
+
+<script>
+{
+const $=i=>document.getElementById(i),N=i=>{const v=parseFloat($(i).value);return isFinite(v)?v:0};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GLOSS=[['HS code','Harmonized System code: the international product number customs uses to decide the duty rate'],['CBM','Cubic metre: 1 m × 1 m × 1 m of space; sea freight is often priced on it'],['FCL','Full Container Load: you rent a whole container for your goods'],['LCL','Less than Container Load: your goods share a container with others; you pay for the space used'],['20GP','20-foot General Purpose container, about 33 CBM inside, up to ~28 t'],['40GP','40-foot General Purpose container, about 67 CBM inside'],['40HC','40-foot High Cube container: 30 cm taller than 40GP, about 76 CBM'],['W/M','Weight or Measure: LCL is charged on CBM or tonnes, whichever is higher'],['Chargeable weight','For air: the higher of real weight and size-based weight (CBM × 167 kg)'],['THC','Terminal Handling Charge: the port fee for moving your container on or off the ship'],['D/O','Delivery Order: the release note the shipping line issues so you can collect cargo'],['BAF','Bunker Adjustment Factor: the fuel surcharge added to sea freight'],['Incoterm','Standard trade terms (FOB, CIF, DDP…) that set who pays for and risks each leg'],['EXW','Ex Works: buyer collects from the seller\'s premises and pays everything after'],['FOB','Free On Board: seller pays until goods are loaded on the ship; buyer pays the rest'],['CIF','Cost, Insurance & Freight: seller also pays sea freight and insurance to the destination port'],['DAP','Delivered At Place: seller delivers to the buyer\'s door; buyer pays import duty and tax'],['DDP','Delivered Duty Paid: seller pays everything, including import duty and tax'],['CIF value','Goods + freight + insurance: the value most countries charge duty on'],['MFN','Most Favoured Nation: the standard duty rate charged without a trade-agreement discount'],['VAT / GST','Value Added Tax / Goods & Services Tax on imports, usually reclaimable by registered businesses'],['IGST','Integrated GST: India\'s tax on imports and inter-state sales'],['DG','Dangerous Goods: hazardous cargo needing special packing, labels and declarations'],['Reefer','A refrigerated container for goods that must stay cold'],['ISPM-15','The international rule that wooden pallets must be heat-treated and stamped'],['FTA','Free Trade Agreement: a deal between countries that cuts or removes duty on goods that qualify'],['CEPA','Comprehensive Economic Partnership Agreement, e.g. India–UAE; lowers duty with a certificate of origin'],['GSP','Generalised Scheme of Preferences: lower duty some rich countries give to developing-country goods'],['RoDTEP','Remission of Duties and Taxes on Exported Products: Indian refund of hidden taxes, paid as a duty credit'],['Duty Drawback','Refund of customs duty paid on imported inputs used in exported goods'],['IEC','Importer Exporter Code: the 10-digit number every Indian importer/exporter needs'],['EORI','Economic Operators Registration and Identification: the EU customs ID an importer needs'],['COO','Certificate of Origin: proves where goods were made, needed to claim FTA benefits'],['B/L, AWB','Bill of Lading (sea) and Air Waybill (air): the carrier\'s receipt and contract for your cargo']];
+$('gl').innerHTML=GLOSS.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
+const SAMPLE={orig:'Nhava Sheva / JNPT, India (INNSA)',dest:'Rotterdam, Netherlands (NLRTM)',mode:'both','p-name':'Cotton knitted T-shirts','p-desc':"Men's crew-neck T-shirts, 100% cotton jersey knit, 180 GSM, retail packed",'p-qty':6000,'q-unit':'pcs','p-hs':'','w-val':1.7,'w-unit':'t',cbm:'',inv:19200,cur:'USD',incoterm:'FOB',haz:false,reefer:false};
+const BLANK={orig:'',dest:'',mode:'both','p-name':'','p-desc':'','p-qty':'','q-unit':'pcs','p-hs':'','w-val':'','w-unit':'kg',cbm:'',inv:'',cur:'USD',incoterm:'FOB',haz:false,reefer:false};
+const KEYS=Object.keys(SAMPLE),SK='freight-agent-v2';
+const BOX=[{k:'20GP',cap:33.2,use:28,kg:28000,ex:'20-ft standard container, ~33 CBM'},{k:'40GP',cap:67.7,use:58,kg:26500,ex:'40-ft standard container, ~67 CBM'},{k:'40HC',cap:76.3,use:68,kg:26300,ex:'40-ft high cube, extra height, ~76 CBM'}];
+let ai=null,pick=null,M={};
+const get=k=>{const e=$(k);return e.type==='checkbox'?e.checked:e.value};
+const set=(k,v)=>{const e=$(k);if(!e)return;if(e.type==='checkbox')e.checked=!!v;else e.value=v??''};
+let saved={};try{saved=JSON.parse(localStorage.getItem(SK)||'{}')}catch(e){}
+KEYS.forEach(k=>set(k,k in (saved.f||{})?saved.f[k]:SAMPLE[k]));
+ai=saved.ai||null;pick=saved.pick||null;
+const save=()=>{try{localStorage.setItem(SK,JSON.stringify({f:Object.fromEntries(KEYS.map(k=>[k,get(k)])),ai,pick}))}catch(e){}};
+const cur=()=>$('cur').value;
+const fmt=(v,d=0)=>isFinite(v)?v.toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d}):'—';
+const money=v=>isFinite(v)?cur()+' '+(cur()==='INR'?v.toLocaleString('en-IN',{maximumFractionDigits:Math.abs(v)<1000?2:0}):fmt(v,Math.abs(v)<100?2:0)):'—';
+const num=v=>v!==null&&v!==''&&isFinite(+v)?+v:NaN;
+const kg=()=>N('w-val')*($('w-unit').value==='t'?1000:1);
+const key=()=>['orig','dest','p-name','p-desc','p-qty','q-unit','w-val','w-unit','cbm','inv','cur','haz','reefer','mode'].map(get).join('|');
+
+function payer(line,t){
+ return {origin:t==='EXW'?'Buyer':'Seller',main:['EXW','FCA','FOB'].includes(t)?'Buyer':'Seller',ins:['CIF','CIP','DAP','DDP'].includes(t)?'Seller':'Buyer',dest:t==='DDP'?'Seller':t==='DAP'?'Shared':'Buyer',imp:t==='DDP'?'Seller':'Buyer',goods:'Buyer'}[line];
+}
+
+function options(W,C){
+ const s=ai?.sea||{},r=s.rates||{},a=ai?.air||{},mode=$('mode').value,o=[];
+ if(mode!=='air'){
+  const wm=Math.max(C,W/1000),lclOk=C<=15&&W<=15000;
+  o.push({k:'LCL',m:'sea',ok:lclOk,ex:'Shared container, pay only for your space',info:`${fmt(wm,2)} W/M (CBM or tonnes, whichever is higher)`,cost:lclOk?wm*num(r.LCL_per_wm):NaN,vol:null});
+  BOX.forEach(b=>{const n=Math.max(1,Math.ceil(C/b.use),Math.ceil(W/b.kg));o.push({k:b.k,m:'sea',ok:true,n,ex:b.ex,info:`${n} × ${b.k}`,cost:n*num(r[b.k]),vol:C/(n*b.cap),wt:W/(n*b.kg)})});
+ }
+ if(mode!=='sea'){const ch=Math.max(W,C*167);o.push({k:'Air',m:'air',ok:true,ch,ex:'Fastest; priced per chargeable kg',info:`${fmt(ch)} kg chargeable (${C*167>W?'size':'weight'} decides)`,cost:ch*num(a.rate_per_kg),vol:null})}
+ const ok=o.filter(x=>x.ok&&isFinite(x.cost)),seaOk=ok.filter(x=>x.m==='sea');
+ const cheapSea=seaOk.length?seaOk.reduce((p,q)=>q.cost<p.cost?q:p):null;
+ const rec=ai?.mode_recommendation==='air'?o.find(x=>x.k==='Air'):cheapSea;
+ return{o,cheapSea,rec:rec||cheapSea||ok[0]||null};
+}
+
+function render(){
+ const W=kg(),C=N('cbm')||num(ai?.packaging?.estimated_cbm)||0;
+ const stale=ai&&ai._key!==key(),busy=$('status').dataset.busy;
+ $('res').hidden=!ai;$('empty').hidden=!!ai;$('copy').hidden=!ai;
+ const cbmNote=N('cbm')?'volume, CBM (entered)':ai?.packaging?.estimated_cbm?'volume, CBM (agent estimate)':'volume, CBM (after research)';
+ let T=[[fmt(W),'kg gross weight'],[C?fmt(C,2):'—',cbmNote],[C?fmt(Math.max(W,C*167)):'—','kg air chargeable weight']];
+ if(!ai){$('tiles').innerHTML=T.map(([b,t])=>`<div class="tile"><b>${b}</b><span>${t}</span></div>`).join('');save();return}
+ if(!busy)$('status').innerHTML=stale?'<div class="warn">You changed the shipment since this research. Run the agent again for fresh rates and duties; figures below use the earlier rates.</div>':'';
+ const {o,cheapSea,rec}=options(W,C);
+ const sel=o.find(x=>x.k===pick&&x.ok)||rec;
+ $('eq-sub').textContent='Tap an option to cost it in the landed cost below. '+(ai.reasoning?ai.reasoning:'');
+ $('eq').innerHTML=o.map(x=>`<button type="button" class="eqr${x===sel?' on':''}" data-k="${x.k}" ${x.ok?'':'disabled'}><div><h3>${x.k}${x===rec?'<span class="tag">Recommended</span>':''}</h3><span class="ex">(${esc(x.ex)})</span></div><div class="bars">${x.vol==null?`<span class="meta">${x.ok?esc(x.info):'Over ~15 CBM a full container is cheaper'}</span><span class="meta">${x.m==='air'?`${esc(ai.air?.transit_days||'?')} days · ${money(num(ai.air?.rate_per_kg))} per kg`:`${esc(ai.sea?.transit_days||'?')} days · ${money(num(ai.sea?.rates?.LCL_per_wm))} per W/M`}</span>`:`<div class="bar" title="Space used"><i style="width:${Math.min(100,x.vol*100)}%"></i></div><div class="bar w" title="Weight limit used"><i style="width:${Math.min(100,x.wt*100)}%"></i></div><span class="meta">${esc(x.info)} · ${fmt(x.vol*100)}% space · ${fmt(x.wt*100)}% weight limit</span>`}</div><div class="cost">${x.ok?money(x.cost):'—'}</div></button>`).join('');
+ renderAI();
+ if(sel){const lc=landed(W,sel);T=[[money(lc.tot),'total landed cost'+(lc.fx?' · '+lc.R(lc.tot):''),1],[lc.q?money(lc.tot/lc.q):'—','per '+$('q-unit').value.replace(/s$/,'')+(lc.fx&&lc.q?' · '+lc.R(lc.tot/lc.q):'')],[sel.k,'by '+(sel.m==='air'?'air':'sea')+' · '+((sel.m==='air'?ai.air:ai.sea)?.transit_days||'?')+' days'],[fmt(W)+' kg',C?fmt(C,2)+' CBM · '+(N('cbm')?'entered':'estimated'):'volume pending']]}
+ renderMarket();
+ $('tiles').innerHTML=T.map(([b,t,h])=>`<div class="tile${h?' hi':''}"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+ save();
+}
+
+function landed(W,sel){
+ const t=$('incoterm').value,o=ai.origin||{},d=ai.destination||{},goods=N('inv');
+ const och=num(ai.origin_charges)||0,dch=num(ai.destination_charges)||0;
+ const insP=isFinite(num(ai.insurance_pct))?num(ai.insurance_pct):0.3,ins=(goods+(isFinite(sel.cost)?sel.cost:0))*insP/100;
+ const fr=isFinite(sel.cost)?sel.cost:0,base=d.duty_base==='FOB'?'FOB':'CIF',cv=base==='FOB'?goods+och:goods+och+fr+ins;
+ const ep=num(o.export_duty_pct)||0,bp=num(d.basic_duty_pct)||0,ap=num(d.additional_duty_pct)||0,vp=num(d.vat_pct)||0,fees=num(d.other_fees)||0;
+ const exd=goods*ep/100,d1=cv*bp/100,d2=cv*ap/100,vod=d.vat_on_duty!==false,vat=(vod?cv+d1+d2:cv)*vp/100;
+ const vl=d.vat_label||'VAT / GST',al=d.additional_duty_label||'Other duties';
+ const L=[['Invoice value','the price of the goods on your commercial invoice','as entered','goods',goods],
+ ['Export duty','tax some countries charge on goods leaving; most goods have none',ep+'% of invoice','origin',exd],
+ ['Origin charges','fees at the loading port: terminal handling (THC), paperwork, export customs clearance','agent estimate','origin',och],
+ [sel.m==='air'?'Air freight':'Ocean freight',sel.m==='air'?'airline charge to fly the cargo, including fuel surcharge':'shipping line charge to carry the cargo, including fuel surcharge (BAF)',sel.info,'main',sel.cost],
+ ['Insurance','cover against loss or damage in transit',insP+'% of invoice + freight','ins',ins],
+ ['Basic import duty','customs tax the destination country charges on these goods',`${bp}% of ${base} value ${money(cv)}`,'imp',d1]];
+ if(ap)L.push([al,'extra levies on top of basic duty',`${ap}% of customs value`,'imp',d2]);
+ L.push([vl,'sales tax on imports; registered businesses can usually claim it back',`${vp}% of ${vod?'value + duties':'customs value'}`,'imp',vat]);
+ if(fees)L.push([d.other_fees_label||'Import fees','fixed government processing fees','fixed','imp',fees]);
+ L.push(['Destination charges','fees at the arrival port: terminal handling (THC), delivery order (D/O), import customs clearance','agent estimate','dest',dch]);
+ let tot=0,seller=0;
+ const fx=cur()==='INR'?0:num(ai.fx_inr),R=v=>fx&&isFinite(v)?'₹ '+(v*fx).toLocaleString('en-IN',{maximumFractionDigits:Math.abs(v*fx)<1000?2:0}):'';
+ $('th-inr').hidden=!fx;$('th-amt').textContent=fx?'Amount ('+cur()+')':'Amount';
+ $('lc').innerHTML=L.map(([n,x,b,c,v])=>{const w=payer(c,t),a=isFinite(v)?v:0;tot+=a;if(w==='Seller')seller+=a;return `<tr><td>${esc(n)}<span class="ex">(${esc(x)})</span></td><td class="b">${esc(b)}</td><td><span class="who${w==='Seller'?' s':''}">${w}</span></td><td class="n">${money(v)}</td>${fx?`<td class="n">${R(v)}</td>`:''}</tr>`}).join('')+`<tr class="tot"><td>Total landed cost</td><td></td><td></td><td class="n">${money(tot)}</td>${fx?`<td class="n">${R(tot)}</td>`:''}</tr>`;
+ $('fx-note').textContent=fx?`INR at 1 ${cur()} = ₹${fmt(fx,2)}, the rate the agent used.`:'';
+ const q=N('p-qty');
+ $('lc-sub').textContent=`${sel.k} · ${t} · ${$('orig').value} → ${$('dest').value}. "Paid by" follows your Incoterm.`;
+ $('lc-split').innerHTML=[[fmt(goods?(tot/goods-1)*100:0)+'%','added on top of the invoice value'],[money(seller),'paid by the seller under '+t],[money(tot-seller),'paid by the buyer, including goods'],[money(vat),vl+' (often reclaimable)']].map(([b,x])=>`<div class="tile"><b>${esc(b)}</b><span>${esc(x)}</span></div>`).join('');
+ M={L,tot,sel,q,fx};
+ return{tot,q,fx,R};
+}
+
+const list=a=>Array.isArray(a)&&a.filter(Boolean).length?'<ul>'+a.filter(Boolean).map(x=>`<li>${typeof x==='object'?`<b>${esc(x.name)}</b>${x.why?' — '+esc(x.why):''}`:esc(x)}</li>`).join('')+'</ul>':'<p>—</p>';
+const kv=rows=>rows.filter(r=>r[1]!==''&&r[1]!=null&&!/^(NaN|—)/.test(String(r[1]))).map(([a,b])=>`<span>${esc(a)}</span><b>${esc(b)}</b>`).join('');
+function renderAI(){
+ const s=ai.sea||{},a=ai.air||{},o=ai.origin||{},d=ai.destination||{},p=ai.packaging||{},mode=$('mode').value,pc=v=>isFinite(num(v))?num(v)+'%':'';
+ $('ag-sub').textContent=(ai._at?'Updated '+ai._at:ai.as_of?'Researched '+ai.as_of:'')+(ai.mode_recommendation?' · recommends '+ai.mode_recommendation+' freight':'');
+ $('ag-hs').innerHTML=`<p><b>${esc(get('p-hs')||ai.hs_code||'—')}</b></p><p>${esc(ai.hs_description||'')}</p><span class="ex">(HS code: the product number customs uses to set the duty)</span>`+[['dangerous_goods','Dangerous goods',x=>[x.un_number&&'UN '+x.un_number,x.class&&'Class '+x.class].filter(Boolean).join(' · ')],['temperature_control','Temperature controlled',x=>x.range||'']].map(([k,l,f])=>{const x=ai[k];return x?.required?`<p style="margin-top:8px"><b>⚠ ${l}</b>${f(x)?' · '+esc(f(x)):''}${ai._auto?.[k==='dangerous_goods'?'dg':'rf']?' · ticked automatically':''}${x.reason?`<span class="ex">(${esc(x.reason)})</span>`:''}</p>`:''}).join('');
+ $('c-sea').hidden=mode==='air';$('c-air').hidden=mode==='sea';
+ $('ag-sea').innerHTML=list(s.carriers)+(s.transit_days?`<p>Transit ${esc(s.transit_days)} days port to port</p>`:'')+(s.notes?`<p>${esc(s.notes)}</p>`:'');
+ $('ag-air').innerHTML=list(a.carriers)+(a.transit_days?`<p>Transit ${esc(a.transit_days)} days airport to airport</p>`:'')+(a.notes?`<p>${esc(a.notes)}</p>`:'');
+ $('ag-orig').innerHTML=`<div class="kv">${kv([['Country',o.country],['Export duty',pc(o.export_duty_pct)],['Port / airport charges',money(num(ai.origin_charges))]])}</div><p>${esc(o.taxes_notes||'')}</p>`;
+ $('ag-dest').innerHTML=`<div class="kv">${kv([['Country',d.country],['Duty charged on',d.duty_base?d.duty_base+' value':''],['Basic import duty',pc(d.basic_duty_pct)],[d.additional_duty_label||'Other duties',num(d.additional_duty_pct)?pc(d.additional_duty_pct):''],[d.vat_label||'VAT / GST',pc(d.vat_pct)],['Port / airport charges',money(num(ai.destination_charges))]])}</div><p>${esc(d.notes||'')}</p>`;
+ $('pk-kv').innerHTML=kv([['Pack in',p.type],['Units per package',p.units_per_package],['Number of packages',p.packages],['Package size (L×W×H)',p.package_dims_cm?p.package_dims_cm+' cm':''],['Pallets',p.pallets?p.pallets+' × '+(p.pallet_type||'pallet'):''],['Estimated volume',isFinite(num(p.estimated_cbm))?fmt(num(p.estimated_cbm),2)+' CBM':''],['Marking',p.marking]]);
+ $('pk-notes').innerHTML=(p.notes?`<p style="margin:0">${esc(p.notes)}</p>`:'')+list(p.tips).replace('<p>—</p>','');
+ const fw=(ai.forwarders||[]).filter(f=>f&&f.name);
+ $('fw').innerHTML=fw.length?fw.map(f=>`<div class="fwc"><span class="where">${esc(f.side==='destination'?'Near destination':'Near origin')}${f.city?' · '+esc(f.city):''}</span><h3>${esc(f.name)}</h3>${f.type?`<p class="meta">${esc(f.type)}</p>`:''}${isFinite(num(f.rating))?`<p class="rate"><b>★ ${esc(num(f.rating).toFixed(1))}</b>${isFinite(num(f.reviews))?` · ${esc(fmt(num(f.reviews)))} reviews`:''}${f.rating_site?` on ${esc(f.rating_site)}`:''}</p>`:''}${f.address?`<p>${esc(f.address)}</p>`:''}${f.phone?`<p><b>Phone</b> ${esc(f.phone)}</p>`:''}${f.email?`<p><b>Email</b> ${esc(f.email)}</p>`:''}${/^https:\/\//.test(f.website||'')?`<p><a href="${esc(f.website)}" target="_blank" rel="noopener">${esc(f.website.replace(/^https:\/\/(www\.)?/,'').replace(/\/$/,''))}</a></p>`:''}${f.note?`<span class="ex">(${esc(f.note)})</span>`:''}</div>`).join(''):'<p class="sub">No forwarders found in this run. Run the agent again to search.</p>';
+ $('ag-warn').innerHTML=ai.warnings?.filter(Boolean).length?`<div class="warn"><b>Watch out</b>${list(ai.warnings)}</div>`:'';
+ let docs=(ai.documents||[]).filter(x=>x&&x.name);
+ if(!docs.length)docs=[...(o.documents||[]).map(n=>({name:n,side:'origin'})),...(d.documents||[]).map(n=>({name:n,side:'destination'}))].filter(x=>x.name);
+ $('docs-c').hidden=!docs.length;
+ $('docs').innerHTML=docs.map(x=>{const ty=String(x.type||'document').toLowerCase();return `<tr><td>${esc(x.name)}</td><td>${x.side==='destination'?'Destination':x.side==='both'?'Both':'Origin'}</td><td><span class="badge${/cert/.test(ty)?' c':/licen|permit/.test(ty)?' l':''}">${esc(ty.replace(/^./,c=>c.toUpperCase()))}</span></td><td class="b">${esc(x.purpose||'')}</td></tr>`}).join('');
+ const sc=(ai.schemes||[]).filter(x=>x&&x.name);
+ $('sch').innerHTML=sc.length?sc.map(x=>`<div class="schc"><span class="where">${x.side==='destination'?'At destination':'At origin'}</span><h3>${esc(x.name)}</h3>${x.benefit?`<p><b>Benefit</b> ${esc(x.benefit)}</p>`:''}${isFinite(num(x.est_saving))&&num(x.est_saving)>0?`<p class="save">Could save about ${money(num(x.est_saving))} on this shipment</p>`:''}${x.eligibility?`<p><b>Who qualifies</b> ${esc(x.eligibility)}</p>`:''}${x.how?`<span class="ex">(How to claim: ${esc(x.how)})</span>`:''}</div>`).join(''):'<p class="sub">No schemes found in this run.</p>';
+ const src=(ai._grounding?.sources||[]).filter(x=>x&&/^https?:\/\//i.test(x.uri||''));
+ $('src-c').hidden=!src.length;
+ $('src-list').innerHTML=src.map(x=>`<li class="src"><a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.title||x.uri)}</a></li>`).join('');
+}
+
+function renderMarket(){
+ const m=ai.market||{},q=N('p-qty'),u=$('q-unit').value.replace(/s$/,''),R=k=>{const r=m[k]||{};const lo=num(r.low),hi=num(r.high);return isFinite(lo)&&isFinite(hi)?[Math.min(lo,hi),Math.max(lo,hi)]:null};
+ const yourFob=q?N('inv')/q:NaN,yourLanded=q&&M.tot?M.tot/q:NaN;
+ const rows=[['Export FOB price','typical price exporters charge, loaded on the ship at origin','fob_per_unit',yourFob,'your price'],['Arrival cost','typical landed cost of similar imports, duty paid, at the buyer\'s warehouse','arrival_cost_per_unit',yourLanded,'your landed cost'],['Wholesale price','what importers typically sell to shops and distributors for','wholesale_per_unit',NaN,''],['Retail price','what shoppers typically pay in stores or online','retail_per_unit',NaN,'']].map(r=>[...r,R(r[2])]).filter(r=>r[5]);
+ if(!rows.length){$('mk').innerHTML='<p class="sub">No market prices found in this run.</p>';$('mk-notes').textContent='';return}
+ const max=Math.max(...rows.map(r=>Math.max(r[5][1],isFinite(r[3])?r[3]:0)))*1.08,P=v=>(v/max*100).toFixed(1)+'%';
+ $('mk-sub').textContent=`Typical prices per ${u} for this product, so you can see whether your price and landed cost are competitive.`;
+ let alert='';
+ $('mk').innerHTML=rows.map(([n,x,k,y,yl,[lo,hi]])=>{
+  let cls='',v='';
+  if(isFinite(y)){
+   if(k==='fob_per_unit'){if(y<lo){cls='bad';v='Selling too low';alert=['bad',`You're selling below the market: ${money(y)} per ${u} vs typical ${money(lo)}–${money(hi).replace(cur()+' ','')}. You could be leaving about ${money((lo-y)*q)} on the table.`]}else{cls='good';v=y>hi?'Premium price':'Good price';alert=['good',y>hi?`Premium price: ${money(y)} per ${u}, above the typical ${money(lo)}–${money(hi).replace(cur()+' ','')}. Good margin; make sure your quality justifies it.`:`Good price: ${money(y)} per ${u} is within the typical ${money(lo)}–${money(hi).replace(cur()+' ','')}.`]}}
+   else if(k==='arrival_cost_per_unit'){if(y>hi){cls='bad';v='Too costly for buyer'}else{cls='good';v='Competitive'}}
+  }
+  return `<div class="mkr ${cls}"><div><h3>${esc(n)}</h3><span class="ex">(${esc(x)})</span></div><div class="rng"><span class="t"></span><span class="s" style="left:${P(lo)};width:calc(${P(hi)} - ${P(lo)})"></span>${isFinite(y)?`<span class="y" style="left:${P(y)}" title="${esc(yl)}"></span>`:''}</div><div class="mkv">${money(lo)}–${money(hi).replace(cur()+' ','')}${isFinite(y)?`<small>${esc(yl)} ${money(y)}</small>${v?`<span class="verdict ${cls==='bad'?'v-bad':'v-good'}">${v}</span>`:''}`:''}</div></div>`}).join('');
+ $('price-alert').innerHTML=alert?`<div class="palert ${alert[0]}"><b>${alert[0]==='bad'?'▼ Low price':'▲ Good price'}</b><span>${esc(alert[1])}</span></div>`:'';
+ const rt=R('retail_per_unit'),ws=R('wholesale_per_unit');
+ const mg=isFinite(yourLanded)&&ws?` At a mid wholesale price of ${money((ws[0]+ws[1])/2)}, the importer's gross margin over your landed cost would be about ${fmt(((ws[0]+ws[1])/2/yourLanded-1)*100)}%.`:'';
+ $('mk-notes').textContent=(m.notes||'')+mg;
+}
+
+let PL=null,PLp=null;
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function loadPlaces(){return PLp||(PLp=fetch('places.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{PL=a.map(r=>{const[t,c,n,ci,co,w]=r;return{t,c,n,ci:t==='A'?ci:'',co,w,s:norm(n),sc:norm(ci),sk:norm(co),cc:c.toLowerCase()}});return PL}).catch(()=>{PLp=null;return null}))}
+function label(p){return p.t==='A'?`${p.n}${p.ci&&!norm(p.n).includes(norm(p.ci))?', '+p.ci:''}, ${p.co} (${p.c})`:`${p.n}, ${p.co} (${p.c})`}
+function findPlaces(q,mode){
+ const s=norm(q).trim();if(!s||!PL)return[];const words=s.split(/[\s,()]+/).filter(Boolean),out=[];
+ for(const p of PL){
+  if(mode==='sea'&&p.t!=='P'||mode==='air'&&p.t!=='A')continue;
+  let sc=0;
+  if(p.cc===s||(p.t==='P'&&p.cc.slice(2)===s))sc=120;else if(p.cc.startsWith(s))sc=70;
+  const hay=p.s+' '+p.sc+' '+p.sk+' '+p.cc;
+  if(!sc){if(!words.every(w=>hay.includes(w)))continue;
+   sc=p.s.startsWith(s)?60:words.every(w=>(' '+p.s).includes(' '+w))?45:p.sc.startsWith(s)?40:p.sk.startsWith(s)?20:12}
+  if(p.sc===s||p.s===s)sc+=15;out.push([sc+p.w*3+(p.t==='A'?p.w:0),p]);
+ }
+ return out.sort((a,b)=>b[0]-a[0]).slice(0,12).map(x=>x[1]);
+}
+for(const id of ['orig','dest']){
+ const inp=$(id),ul=$(id+'-list');let items=[],act=-1;
+ const close=()=>{ul.hidden=true;inp.setAttribute('aria-expanded','false');act=-1};
+ const pick=p=>{inp.value=label(p);close();inp.dispatchEvent(new Event('input',{bubbles:true}))};
+ const draw=async()=>{
+  const q=inp.value;if(!q.trim()){close();return}
+  if(!PL){ul.hidden=false;ul.innerHTML='<li class="none">Loading ports and airports…</li>';await loadPlaces();if(!PL){ul.innerHTML='<li class="none">Couldn’t load the list; type the name in full.</li>';return}if(inp.value!==q)return}
+  items=findPlaces(q,$('mode').value);act=-1;
+  ul.innerHTML=items.length?items.map((p,i)=>`<li role="option" id="${id}-o${i}" data-i="${i}" aria-selected="false"><span class="k${p.t==='A'?' air':''}">${p.t==='A'?'AIRPORT':'PORT'}</span><span class="n">${esc(p.n)}<small>${esc([p.ci,p.co].filter(Boolean).join(', '))}</small></span><span class="c">${esc(p.c)}</span></li>`).join(''):'<li class="none">No match. You can keep what you typed.</li>';
+  ul.hidden=false;inp.setAttribute('aria-expanded','true');
+ };
+ const mark=()=>{[...ul.querySelectorAll('[role=option]')].forEach((li,i)=>{li.setAttribute('aria-selected',i===act);if(i===act)li.scrollIntoView({block:'nearest'})});inp.setAttribute('aria-activedescendant',act>=0?id+'-o'+act:'')};
+ let tmr;inp.addEventListener('input',e=>{if(!e.isTrusted)return;clearTimeout(tmr);tmr=setTimeout(draw,80)});
+ inp.addEventListener('focus',()=>{loadPlaces()});
+ inp.addEventListener('keydown',e=>{if(ul.hidden||!items.length)return;
+  if(e.key==='ArrowDown'){act=(act+1)%items.length;mark();e.preventDefault()}
+  else if(e.key==='ArrowUp'){act=(act-1+items.length)%items.length;mark();e.preventDefault()}
+  else if(e.key==='Enter'){if(act>=0){pick(items[act]);e.preventDefault()}}
+  else if(e.key==='Escape')close()});
+ ul.addEventListener('mousedown',e=>{const li=e.target.closest('[data-i]');if(li){e.preventDefault();pick(items[+li.dataset.i])}});
+ inp.addEventListener('blur',()=>setTimeout(close,120));
+}
+
+let apiReady=false,web=false,authRequired=false,ctl=null,timer=null;
+const PW_KEY='freight-agent-pw';
+const getPw=()=>{try{return sessionStorage.getItem(PW_KEY)||''}catch(e){return ''}};
+const setPw=v=>{try{v?sessionStorage.setItem(PW_KEY,v):sessionStorage.removeItem(PW_KEY)}catch(e){}};
+const updateAuthUi=()=>{
+ const box=$('auth-box');if(!box)return;
+ const need=authRequired&&!getPw();
+ box.hidden=!need;
+ box.style.display=need?'flex':'none';
+ $('go').disabled=!apiReady||need;
+};
+$('save-pw')?.addEventListener('click',()=>{
+ const v=$('access-pw').value.trim();if(!v)return;
+ setPw(v);$('access-pw').value='';$('status').innerHTML='';updateAuthUi();
+});
+$('access-pw')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('save-pw').click()}});
+(async()=>{
+ $('go').disabled=true;
+ try{
+  const r=await fetch('/api/health',{cache:'no-store'});
+  if(!r.ok)throw new Error('Server returned '+r.status);
+  const h=await r.json();
+  web=!!h.webSearch;
+  authRequired=!!h.authRequired;
+  if(h.configured){
+   apiReady=true;
+   updateAuthUi();
+  }else{
+   $('status').innerHTML='<div class="warn">Add your <code>GEMINI_API_KEY</code> to <code>.env</code> and restart the Node.js server to enable the live research agent.</div>';
+  }
+ }catch(e){
+  $('status').innerHTML='<div class="warn">Backend API is not reachable. Start the server with <code>npm start</code> and open it at <code>http://127.0.0.1:3000</code>.</div>';
+ }
+})();
+
+function prompt(){
+ const f=get,W=kg();
+ return `You are an expert international freight forwarder, packaging engineer and customs broker. ${web?'Do a FRESH web search for every item below; do not rely on memory or earlier answers. ':'Provide realistic, well-grounded planning estimates based on your knowledge (note that live web search is disabled, so mark figures as estimates where appropriate). '}Research in this order: (1) the standard export FOB price of this product at the origin, (2) the standard arrival/landed cost and the standard wholesale and retail selling price in the destination market, then (3) everything else. ${web?'Use web search for current freight market levels on this lane (e.g. Drewry WCI, Freightos FBX, forwarder rate reports), carriers and airlines actually serving it, the CURRENT import tariff for the HS code in the destination country (official sources such as EU TARIC, USITC HTS, CBIC India, UK Trade Tariff), and well-reviewed freight forwarders and logistics companies located near the origin and destination with their published office address, phone number and customer ratings. ':''}Today is ${new Date().toDateString()}.
+
+SHIPMENT
+Item: ${f('p-name')}
+Details: ${f('p-desc')}
+HS code given: ${f('p-hs')||'none – classify it (give destination national tariff line if possible)'}
+Quantity: ${f('p-qty')} ${f('q-unit')}
+Total gross weight: ${Math.round(W)} kg
+Volume: ${N('cbm')?N('cbm')+' CBM (given)':'not given – estimate from the product, quantity and weight, packed for export'}
+Total invoice value: ${cur()} ${N('inv')}, Incoterm ${f('incoterm')}
+Dangerous goods: ${f('haz')?'yes (user confirmed)':'not specified – decide from the product whether it is dangerous goods under IMDG/IATA'}; temperature control: ${f('reefer')?'yes (user confirmed)':'not specified – decide whether it needs a reefer or cold chain'}. If either applies, price freight, carriers and packaging for it (reefer containers, DG surcharges, DG packaging).
+Origin: ${f('orig')}
+Destination: ${f('dest')}
+Modes wanted: ${f('mode')==='both'?'sea and air':f('mode')}
+
+RULES
+- All money in ${cur()} (convert at current FX). Also give fx_inr = how many Indian rupees equal 1 ${cur()} today.
+- Freight rates are all-in freight only (incl. BAF and surcharges), excluding origin/destination local charges. Give rates for every sea equipment type even if not ideal. origin_charges and destination_charges are totals for this shipment for the recommended mode.
+- Express every additional import duty or levy (social welfare surcharge, Section 301, anti-dumping, excise etc.) as ONE combined % of customs value in additional_duty_pct and explain in notes. Use MFN rates; mention any trade-agreement preference in notes.
+- Suggest export packaging suited to the product and mode.
+- forwarders: 4 freight forwarders or logistics companies with an office nearest the origin port/airport (side "origin") and 3 nearest the destination (side "destination"), chosen for GOOD CUSTOMER REVIEWS (e.g. Google rating 4.0+ with a healthy number of reviews) and experience on this kind of cargo. Mix specialist forwarders, customs brokers and larger logistics companies. Give the rating and review count only as you actually found them, with where (e.g. "Google"). Only include an address, phone, email or website you actually found published for that company; use null rather than guessing. Prefer the company's own website.
+- market: per ${f('q-unit').replace(/s$/,'')} prices in ${cur()}. fob_per_unit = typical export FOB price for this product and quality from the origin country; arrival_cost_per_unit = typical landed cost of comparable imports at the destination (duty paid, at warehouse); wholesale_per_unit and retail_per_unit = typical selling prices in the destination market. Give low and high of the common range.
+- schemes: export incentives and duty refunds at origin (e.g. India RoDTEP, Duty Drawback, Advance Authorisation, EPCG, interest equalisation, state schemes) and import-side savings at destination (free trade agreements such as India–UAE CEPA, India–EU, GSP, CEPA certificates of origin, free zone or bonded warehouse relief). Include only those that could apply to this product and route; est_saving is your estimate for THIS shipment in ${cur()}, or null.
+- documents: every document, certificate and licence needed for export clearance at origin and import clearance at destination for this product (e.g. IEC, shipping bill, commercial invoice, packing list, B/L or AWB, certificate of origin, phytosanitary, FSSAI, BIS, CE, REACH, test reports, fumigation certificate, import licence). Plain-language purpose for each.
+- Do not include any source list or citations in the JSON.
+- Write notes in plain, simple language.
+
+Reply with ONLY a JSON object, no other text, in exactly this shape (numbers as numbers, null if unknown):
+{"hs_code":"","hs_description":"","dangerous_goods":{"required":false,"un_number":"","class":"","reason":"plain, short"},"temperature_control":{"required":false,"range":"e.g. 2–8 °C","reason":"plain, short"},"mode_recommendation":"sea|air","reasoning":"one plain sentence",
+"sea":{"carriers":[{"name":"","why":"short"}],"transit_days":"e.g. 22-28","rates":{"LCL_per_wm":0,"20GP":0,"40GP":0,"40HC":0},"notes":""},
+"air":{"carriers":[{"name":"","why":"short"}],"transit_days":"","rate_per_kg":0,"notes":""},
+"origin_charges":0,"destination_charges":0,"insurance_pct":0.3,"fx_inr":0,
+"origin":{"country":"","export_duty_pct":0,"taxes_notes":"export duty, GST/VAT refund or zero-rating, export incentives","documents":[""]},
+"destination":{"country":"","duty_base":"CIF|FOB","basic_duty_pct":0,"additional_duty_pct":0,"additional_duty_label":"short","vat_pct":0,"vat_label":"e.g. IGST, VAT","vat_on_duty":true,"other_fees":0,"other_fees_label":"","notes":"","documents":[""]},
+"packaging":{"type":"e.g. 5-ply export cartons on heat-treated pallets","units_per_package":0,"packages":0,"package_dims_cm":"LxWxH","pallets":0,"pallet_type":"e.g. ISPM-15 120x100","estimated_cbm":0,"marking":"short","notes":"","tips":[""]},
+"forwarders":[{"side":"origin|destination","name":"","type":"Freight forwarder|Logistics company|Customs broker","city":"","rating":4.6,"reviews":320,"rating_site":"Google","address":"","phone":"","email":"","website":"https://...","note":"why recommended, e.g. strong reviews for LCL to Europe"}],
+"market":{"fob_per_unit":{"low":0,"high":0},"arrival_cost_per_unit":{"low":0,"high":0},"wholesale_per_unit":{"low":0,"high":0},"retail_per_unit":{"low":0,"high":0},"notes":"one or two plain sentences on pricing and margin"},
+"schemes":[{"side":"origin|destination","name":"","benefit":"e.g. 1.2% of FOB refunded as duty credit","est_saving":0,"eligibility":"short","how":"short"}],
+"documents":[{"name":"","side":"origin|destination|both","type":"document|certificate|licence","purpose":"plain"}],
+"warnings":[""],"as_of":"month year"}`;
+}
+function parse(t){
+ const cleaned=String(t||'').replace(/```(?:json)?/gi,'').trim();
+ const a=cleaned.indexOf('{'),b=cleaned.lastIndexOf('}');
+ if(a<0||b<a)throw new SyntaxError('no JSON');
+ return JSON.parse(cleaned.slice(a,b+1));
+}
+
+async function runResearch(promptText,{signal,onText,onStatus}){
+ const headers={'Content-Type':'application/json'};
+ const pw=getPw();if(pw)headers['x-access-password']=pw;
+ const res=await fetch('/api/research',{
+  method:'POST',
+  headers,
+  body:JSON.stringify({prompt:promptText}),
+  signal
+ });
+ if(!res.ok){
+  let err={};try{err=await res.json()}catch(e){}
+  if(res.status===401){setPw('');updateAuthUi()}
+  throw Object.assign(new Error(err.error||'Request failed ('+res.status+')'),{code:err.code});
+ }
+ if(!res.body)throw new Error('Streaming response not supported by this browser.');
+ const reader=res.body.getReader();
+ const decoder=new TextDecoder('utf-8');
+ let buf='',finalPayload=null,streamError=null;
+ const handleBlock=block=>{
+  let ev='message';const lines=[];
+  for(const line of block.split(/\r?\n/)){
+   if(line.startsWith('event:'))ev=line.slice(6).trim();
+   else if(line.startsWith('data:'))lines.push(line.slice(5).trimStart());
+  }
+  if(!lines.length)return;
+  let data;try{data=JSON.parse(lines.join('\n'))}catch(e){return}
+  if(ev==='status')onStatus?.(data);
+  else if(ev==='chunk')onText?.(data);
+  else if(ev==='done')finalPayload=data;
+  else if(ev==='error')streamError=Object.assign(new Error(data.message||'API error'),{code:data.code});
+ };
+ while(true){
+  const {value,done}=await reader.read();
+  if(done)break;
+  buf+=decoder.decode(value,{stream:true});
+  let m;
+  while((m=/\r?\n\r?\n/.exec(buf))!==null){
+   handleBlock(buf.slice(0,m.index));
+   buf=buf.slice(m.index+m[0].length);
+  }
+ }
+ buf+=decoder.decode();
+ if(buf.trim())handleBlock(buf);
+ if(streamError)throw streamError;
+ if(!finalPayload?.text)throw new Error('No response text received from the server.');
+ return finalPayload;
+}
+
+$('go').addEventListener('click',async()=>{
+ if(!apiReady)return;
+ if(!$('orig').value||!$('dest').value||!N('w-val')){$('status').innerHTML='<div class="warn">Add origin, destination and weight first.</div>';return}
+ ctl=new AbortController();$('go').disabled=true;$('stop').hidden=false;$('status').dataset.busy=1;$('res').style.opacity=.35;
+ const t0=Date.now(),k=key();let got=0,searchCount=0;
+ const tick=()=>{$('status').innerHTML=`<p class="status"><span class="dot"></span>${got?'Writing up findings':web?(searchCount?`Searching the web (${searchCount} ${searchCount===1?'query':'queries'})`:'Searching carriers, rates, tariffs and well-reviewed forwarders'):'Working out estimates'}… ${Math.round((Date.now()-t0)/1000)}s</p>`};
+ tick();timer=setInterval(tick,1000);
+ try{
+  const r=await runResearch(prompt(),{signal:ctl.signal,onStatus:s=>{if(s.queries)searchCount=s.queries;tick()},onText:({length})=>{got=length||0}});
+  const j=parse(r.text);
+  delete j.sources;
+  const dg=j.dangerous_goods?.required===true,rf=j.temperature_control?.required===true;if(dg)set('haz',true);if(rf)set('reefer',true);j._auto={dg,rf};j._key=dg||rf?key():k;j._at=new Date().toLocaleString([], {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});j._grounding=r.grounding||null;ai=j;pick=null;
+  if(!$('p-hs').value&&j.hs_code)set('p-hs',j.hs_code);
+  delete $('status').dataset.busy;$('status').innerHTML='';render();
+ }catch(e){
+  delete $('status').dataset.busy;
+  const m=e?.name==='AbortError'?'Stopped.':e?.code==='rate_limited'?'Usage limit reached for now. Try again in a little while.':e instanceof SyntaxError?'The agent’s answer came back in an unexpected shape. Please run it again.':(e?.message||String(e));
+  $('status').innerHTML=`<div class="warn">${esc(m)}</div>`;
+ }finally{$('res').style.opacity='';clearInterval(timer);$('stop').hidden=true;updateAuthUi()}
+});
+$('stop').addEventListener('click',()=>ctl?.abort());
+$('reset').addEventListener('click',()=>{ctl?.abort();KEYS.forEach(k=>set(k,BLANK[k]));ai=null;pick=null;M={};delete $('status').dataset.busy;$('status').innerHTML='';try{localStorage.removeItem(SK)}catch(e){}render();$('orig').focus()});
+$('eq').addEventListener('click',e=>{const b=e.target.closest('.eqr');if(b&&!b.disabled){pick=b.dataset.k;render()}});
+
+$('copy').addEventListener('click',async()=>{
+ if(!M.L)return;
+ const p=ai.packaging||{},fw=(ai.forwarders||[]).filter(f=>f?.name&&f.side!=='destination')[0];
+ const lines=[`${get('p-name')} · ${get('p-qty')} ${get('q-unit')} · ${fmt(kg())} kg · ${get('incoterm')}`,`${get('orig')} → ${get('dest')} by ${M.sel.k}`,`HS ${get('p-hs')||ai.hs_code||'—'}`,'',...M.L.map(([n,,,,v])=>`${n}: ${money(v)}`),`TOTAL LANDED: ${money(M.tot)}${M.q?` (${money(M.tot/M.q)} per ${get('q-unit')})`:''}`,M.fx?`In INR: ₹ ${(M.tot*M.fx).toLocaleString('en-IN',{maximumFractionDigits:0})} at ₹${fmt(M.fx,2)} per ${cur()}`:'','',p.type?`Packaging: ${p.type}${p.packages?`, ${p.packages} packages`:''}${p.pallets?`, ${p.pallets} pallets`:''}`:'',fw?`Forwarder: ${fw.name}${fw.phone?', '+fw.phone:''}${fw.address?', '+fw.address:''}`:''].filter((x,i,a)=>x||a[i-1]);
+ try{await navigator.clipboard.writeText(lines.join('\n'));$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy summary',1500)}catch(e){$('copy').textContent='Copy blocked'}
+});
+
+document.addEventListener('input',e=>{if(e.target.closest('#f,.route'))render()});document.addEventListener('change',e=>{if(e.target.closest('#f,.route'))render()});
+render();
+}
+</script>
+</body>
+</html>
