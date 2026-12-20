@@ -495,48 +495,24 @@ $('access-pw')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefa
  }
 })();
 
-function prompt(){
- const f=get,W=kg();
- return `You are an expert international freight forwarder, packaging engineer and customs broker. ${web?'Do a FRESH web search for every item below; do not rely on memory or earlier answers. ':'Provide realistic, well-grounded planning estimates based on your knowledge (note that live web search is disabled, so mark figures as estimates where appropriate). '}Research in this order: (1) the standard export FOB price of this product at the origin, (2) the standard arrival/landed cost and the standard wholesale and retail selling price in the destination market, then (3) everything else. ${web?'Use web search for current freight market levels on this lane (e.g. Drewry WCI, Freightos FBX, forwarder rate reports), carriers and airlines actually serving it, the CURRENT import tariff for the HS code in the destination country (official sources such as EU TARIC, USITC HTS, CBIC India, UK Trade Tariff), and well-reviewed freight forwarders and logistics companies located near the origin and destination with their published office address, phone number and customer ratings. ':''}Today is ${new Date().toDateString()}.
-
-SHIPMENT
-Item: ${f('p-name')}
-Details: ${f('p-desc')}
-HS code given: ${f('p-hs')||'none – classify it (give destination national tariff line if possible)'}
-Quantity: ${f('p-qty')} ${f('q-unit')}
-Total gross weight: ${Math.round(W)} kg
-Volume: ${N('cbm')?N('cbm')+' CBM (given)':'not given – estimate from the product, quantity and weight, packed for export'}
-Total invoice value: ${cur()} ${N('inv')}, Incoterm ${f('incoterm')}
-Dangerous goods: ${f('haz')?'yes (user confirmed)':'not specified – decide from the product whether it is dangerous goods under IMDG/IATA'}; temperature control: ${f('reefer')?'yes (user confirmed)':'not specified – decide whether it needs a reefer or cold chain'}. If either applies, price freight, carriers and packaging for it (reefer containers, DG surcharges, DG packaging).
-Origin: ${f('orig')}
-Destination: ${f('dest')}
-Modes wanted: ${f('mode')==='both'?'sea and air':f('mode')}
-
-RULES
-- All money in ${cur()} (convert at current FX). Also give fx_inr = how many Indian rupees equal 1 ${cur()} today.
-- Freight rates are all-in freight only (incl. BAF and surcharges), excluding origin/destination local charges. Give rates for every sea equipment type even if not ideal. origin_charges and destination_charges are totals for this shipment for the recommended mode.
-- Express every additional import duty or levy (social welfare surcharge, Section 301, anti-dumping, excise etc.) as ONE combined % of customs value in additional_duty_pct and explain in notes. Use MFN rates; mention any trade-agreement preference in notes.
-- Suggest export packaging suited to the product and mode.
-- forwarders: 4 freight forwarders or logistics companies with an office nearest the origin port/airport (side "origin") and 3 nearest the destination (side "destination"), chosen for GOOD CUSTOMER REVIEWS (e.g. Google rating 4.0+ with a healthy number of reviews) and experience on this kind of cargo. Mix specialist forwarders, customs brokers and larger logistics companies. Give the rating and review count only as you actually found them, with where (e.g. "Google"). Only include an address, phone, email or website you actually found published for that company; use null rather than guessing. Prefer the company's own website.
-- market: per ${f('q-unit').replace(/s$/,'')} prices in ${cur()}. fob_per_unit = typical export FOB price for this product and quality from the origin country; arrival_cost_per_unit = typical landed cost of comparable imports at the destination (duty paid, at warehouse); wholesale_per_unit and retail_per_unit = typical selling prices in the destination market. Give low and high of the common range.
-- schemes: export incentives and duty refunds at origin (e.g. India RoDTEP, Duty Drawback, Advance Authorisation, EPCG, interest equalisation, state schemes) and import-side savings at destination (free trade agreements such as India–UAE CEPA, India–EU, GSP, CEPA certificates of origin, free zone or bonded warehouse relief). Include only those that could apply to this product and route; est_saving is your estimate for THIS shipment in ${cur()}, or null.
-- documents: every document, certificate and licence needed for export clearance at origin and import clearance at destination for this product (e.g. IEC, shipping bill, commercial invoice, packing list, B/L or AWB, certificate of origin, phytosanitary, FSSAI, BIS, CE, REACH, test reports, fumigation certificate, import licence). Plain-language purpose for each.
-- Do not include any source list or citations in the JSON.
-- Write notes in plain, simple language.
-
-Reply with ONLY a JSON object, no other text, in exactly this shape (numbers as numbers, null if unknown):
-{"hs_code":"","hs_description":"","dangerous_goods":{"required":false,"un_number":"","class":"","reason":"plain, short"},"temperature_control":{"required":false,"range":"e.g. 2–8 °C","reason":"plain, short"},"mode_recommendation":"sea|air","reasoning":"one plain sentence",
-"sea":{"carriers":[{"name":"","why":"short"}],"transit_days":"e.g. 22-28","rates":{"LCL_per_wm":0,"20GP":0,"40GP":0,"40HC":0},"notes":""},
-"air":{"carriers":[{"name":"","why":"short"}],"transit_days":"","rate_per_kg":0,"notes":""},
-"origin_charges":0,"destination_charges":0,"insurance_pct":0.3,"fx_inr":0,
-"origin":{"country":"","export_duty_pct":0,"taxes_notes":"export duty, GST/VAT refund or zero-rating, export incentives","documents":[""]},
-"destination":{"country":"","duty_base":"CIF|FOB","basic_duty_pct":0,"additional_duty_pct":0,"additional_duty_label":"short","vat_pct":0,"vat_label":"e.g. IGST, VAT","vat_on_duty":true,"other_fees":0,"other_fees_label":"","notes":"","documents":[""]},
-"packaging":{"type":"e.g. 5-ply export cartons on heat-treated pallets","units_per_package":0,"packages":0,"package_dims_cm":"LxWxH","pallets":0,"pallet_type":"e.g. ISPM-15 120x100","estimated_cbm":0,"marking":"short","notes":"","tips":[""]},
-"forwarders":[{"side":"origin|destination","name":"","type":"Freight forwarder|Logistics company|Customs broker","city":"","rating":4.6,"reviews":320,"rating_site":"Google","address":"","phone":"","email":"","website":"https://...","note":"why recommended, e.g. strong reviews for LCL to Europe"}],
-"market":{"fob_per_unit":{"low":0,"high":0},"arrival_cost_per_unit":{"low":0,"high":0},"wholesale_per_unit":{"low":0,"high":0},"retail_per_unit":{"low":0,"high":0},"notes":"one or two plain sentences on pricing and margin"},
-"schemes":[{"side":"origin|destination","name":"","benefit":"e.g. 1.2% of FOB refunded as duty credit","est_saving":0,"eligibility":"short","how":"short"}],
-"documents":[{"name":"","side":"origin|destination|both","type":"document|certificate|licence","purpose":"plain"}],
-"warnings":[""],"as_of":"month year"}`;
+function buildShipment(){
+ return {
+  orig:get('orig'),
+  dest:get('dest'),
+  item:get('p-name'),
+  desc:get('p-desc'),
+  hs:get('p-hs'),
+  qty:N('p-qty'),
+  qUnit:get('q-unit'),
+  weightKg:Math.round(kg()),
+  cbm:N('cbm'),
+  inv:N('inv'),
+  cur:cur(),
+  incoterm:get('incoterm'),
+  haz:!!get('haz'),
+  reefer:!!get('reefer'),
+  mode:get('mode')
+ };
 }
 function parse(t){
  const cleaned=String(t||'').replace(/```(?:json)?/gi,'').trim();
@@ -545,13 +521,13 @@ function parse(t){
  return JSON.parse(cleaned.slice(a,b+1));
 }
 
-async function runResearch(promptText,{signal,onText,onStatus}){
+async function runResearch(shipment,{signal,onText,onStatus}){
  const headers={'Content-Type':'application/json'};
  const pw=getPw();if(pw)headers['x-access-password']=pw;
  const res=await fetch('/api/research',{
   method:'POST',
   headers,
-  body:JSON.stringify({prompt:promptText}),
+  body:JSON.stringify({shipment}),
   signal
  });
  if(!res.ok){
@@ -601,7 +577,7 @@ $('go').addEventListener('click',async()=>{
  const tick=()=>{$('status').innerHTML=`<p class="status"><span class="dot"></span>${got?'Writing up findings':web?(searchCount?`Searching the web (${searchCount} ${searchCount===1?'query':'queries'})`:'Searching carriers, rates, tariffs and well-reviewed forwarders'):'Working out estimates'}… ${Math.round((Date.now()-t0)/1000)}s</p>`};
  tick();timer=setInterval(tick,1000);
  try{
-  const r=await runResearch(prompt(),{signal:ctl.signal,onStatus:s=>{if(s.queries)searchCount=s.queries;tick()},onText:({length})=>{got=length||0}});
+  const r=await runResearch(buildShipment(),{signal:ctl.signal,onStatus:s=>{if(s.queries)searchCount=s.queries;tick()},onText:({length})=>{got=length||0}});
   const j=parse(r.text);
   delete j.sources;
   const dg=j.dangerous_goods?.required===true,rf=j.temperature_control?.required===true;if(dg)set('haz',true);if(rf)set('reefer',true);j._auto={dg,rf};j._key=dg||rf?key():k;j._at=new Date().toLocaleString([], {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});j._grounding=r.grounding||null;ai=j;pick=null;

@@ -12,8 +12,6 @@ services:
         value: 0.0.0.0
       - key: GEMINI_API_KEY
         sync: false
-      - key: ACCESS_PASSWORD
-        sync: false
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
       - key: GEMINI_API_VERSION
@@ -24,3 +22,7 @@ services:
         value: "10"
       - key: RATE_LIMIT_WINDOW_MIN
         value: "10"
+      - key: DAILY_LIMIT_MAX
+        value: "50"
+      - key: ALLOWED_ORIGINS
+        value: ""

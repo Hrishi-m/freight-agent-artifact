@@ -26,9 +26,11 @@ A zero-dependency Node.js web app that runs the freight and landed cost research
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID used for research (e.g. `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3.8-flash`). |
 | `GEMINI_API_VERSION` | `v1beta` | Gemini REST API version. |
 | `ENABLE_WEB_SEARCH` | `true` | Enables Google Search grounding (`tools: [{ google_search: {} }]`). Set to `false` if your API key is on a tier without search grounding quota (`.env.example` defaults to `false`). |
-| `ACCESS_PASSWORD` | *(empty)* | Optional password required by `/api/research`. Leave blank for local use; set it before sharing a public URL. |
+| `ACCESS_PASSWORD` | *(empty)* | Optional password required by `/api/research`. Leave blank for a passwordless site. |
 | `RATE_LIMIT_MAX` | `10` | Maximum `/api/research` requests per IP per window. |
 | `RATE_LIMIT_WINDOW_MIN` | `10` | Rate limit window length in minutes. |
+| `DAILY_LIMIT_MAX` | `50` | Maximum total `/api/research` requests across all visitors per UTC day. |
+| `ALLOWED_ORIGINS` | *(empty)* | Optional comma-separated extra origins allowed to call `/api/research` (same-origin is always allowed). |
 | `HOST` | `127.0.0.1` | Host interface to bind (`0.0.0.0` automatically when `RENDER` is set). |
 | `PORT` | `3000` | Port to listen on. |
 
@@ -36,9 +38,7 @@ A zero-dependency Node.js web app that runs the freight and landed cost research
 
 1. Push this repo to a private GitHub repository (`.gitignore` already excludes `.env`).
 2. In Render, click **New → Blueprint** and select the repo — Render reads [render.yaml](render.yaml) automatically.
-3. When prompted, enter:
-   - `GEMINI_API_KEY` — your Gemini API key from Google AI Studio.
-   - `ACCESS_PASSWORD` — a password to protect your API quota on the public link.
+3. When prompted, enter **`GEMINI_API_KEY`** (your Gemini API key from Google AI Studio). The site is passwordless by default and protected by a server-side prompt builder, same-origin checks, per-IP rate limiting, and a global daily cap. (If you ever want a password later, add `ACCESS_PASSWORD` in Render’s **Environment** tab.)
 4. Click **Apply** and open your live `https://...onrender.com` URL.
 
 *(On Render's free tier, the service sleeps after ~15 minutes of inactivity and takes ~30–60s to wake on the first visit. Rate-limit counters are in-memory and reset on restart.)*
@@ -46,7 +46,7 @@ A zero-dependency Node.js web app that runs the freight and landed cost research
 ## API Endpoints
 
 - `GET /api/health` — Returns `{ ok, configured, model, webSearch }` (never exposes the API key).
-- `POST /api/research` — Accepts `{ prompt }` and streams Server-Sent Events (`status`, `chunk`, `done`, `error`) from Gemini's `:streamGenerateContent?alt=sse` endpoint. Supports cancellation via request abort / Stop button.
+- `POST /api/research` — Accepts structured `{ shipment }` fields (no arbitrary prompt text), builds the Gemini prompt server-side, and streams Server-Sent Events (`status`, `chunk`, `done`, `error`) from Gemini's `:streamGenerateContent?alt=sse` endpoint. Supports cancellation via request abort / Stop button.
 
 ## Notes
 
